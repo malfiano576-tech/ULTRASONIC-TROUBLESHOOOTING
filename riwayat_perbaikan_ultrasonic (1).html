@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ultrasonic Maintenance - Riwayat Perbaikan</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--navy:#172b42;--navy2:#223d59;--gold:#c7a45b;--bg:#f3f5f8;--line:#dce2e9;--text:#263445;--muted:#718096;--green:#16845b;--red:#c74747}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:Arial,sans-serif;color:var(--text)}
+header{background:linear-gradient(120deg,var(--navy),var(--navy2));color:white;padding:22px 18px}
+.wrap{max-width:1100px;margin:auto}.headrow{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font-size:22px;margin:0 0 5px;letter-spacing:.5px}.sub{font-size:12px;color:#d4deea}
+main{max-width:1100px;margin:18px auto;padding:0 14px 35px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px}
+.stat,.panel{background:white;border:1px solid var(--line);border-radius:12px;padding:15px;box-shadow:0 2px 8px #15283b0a}
+.stat b{display:block;font-size:25px;color:var(--navy);margin-bottom:4px}.stat span{font-size:12px;color:var(--muted)}
+.tabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+button,.tab{border:0;border-radius:8px;padding:11px 14px;font-weight:700;cursor:pointer}
+.primary{background:var(--navy);color:white}.secondary{background:#e8edf3;color:var(--navy)}.danger{background:#fff0f0;color:var(--red)}
+.tab{background:#e8edf3;color:var(--navy)}.tab.active{background:var(--navy);color:white}
+h2{font-size:17px;margin:0 0 14px;color:var(--navy)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.field{display:flex;flex-direction:column;gap:6px}.full{grid-column:1/-1}
+label{font-size:12px;font-weight:700;color:#526174}
+input,select,textarea{width:100%;border:1px solid #ccd5df;border-radius:8px;padding:11px;font:14px Arial;background:white;color:var(--text)}
+textarea{min-height:82px;resize:vertical}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:15px}
+.note{font-size:12px;color:var(--muted);line-height:1.5}
+.status{display:inline-block;padding:5px 9px;border-radius:20px;font-size:11px;font-weight:bold;background:#fff4d9;color:#8b641b}
+.status.done{background:#e5f6ed;color:#13754f}.status.pending{background:#fff0e8;color:#a45320}
+.listhead{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.records{display:grid;gap:10px}.record{background:#fff;border:1px solid var(--line);border-radius:11px;padding:14px}
+.recordtop{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}.record h3{margin:0 0 5px;font-size:15px;color:var(--navy)}
+.meta{font-size:12px;color:var(--muted);line-height:1.6}.desc{font-size:13px;line-height:1.5;margin-top:10px;white-space:pre-wrap}
+.photos{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.photos img{width:105px;height:85px;object-fit:cover;border-radius:7px;border:1px solid var(--line);cursor:pointer}
+.hidden{display:none!important}.empty{text-align:center;padding:28px;color:var(--muted);font-size:13px}
+#message{padding:10px;border-radius:8px;margin-bottom:12px;font-size:13px;display:none;white-space:pre-wrap}
+#message.ok{display:block;background:#e7f6ee;color:#176b49}#message.err{display:block;background:#fff0f0;color:#a83232}
+.config{background:#fff8e8;border:1px solid #ead8aa;border-radius:9px;padding:12px;margin-bottom:14px;font-size:12px;line-height:1.5}
+.config input{margin-top:5px}.configgrid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.modal{position:fixed;inset:0;background:#000b;display:flex;align-items:center;justify-content:center;padding:18px;z-index:10}
+.modal img{max-width:95vw;max-height:90vh;border-radius:8px}
+@media(max-width:650px){.stats{gap:7px}.stat{padding:11px}.stat b{font-size:21px}.grid,.configgrid{grid-template-columns:1fr}.full{grid-column:auto}h1{font-size:19px}}
+</style>
+</head>
+<body>
+<header><div class="wrap headrow"><div><h1>ULTRASONIC MAINTENANCE</h1><div class="sub">RIWAYAT KERUSAKAN & PERBAIKAN MESIN</div></div><div class="sub">MAINTENANCE RECORD SYSTEM</div></div></header>
+<main>
+<div id="message"></div>
+<section class="stats">
+<div class="stat"><b id="totalCount">0</b><span>Total laporan</span></div>
+<div class="stat"><b id="doneCount">0</b><span>Selesai diperbaiki</span></div>
+<div class="stat"><b id="pendingCount">0</b><span>Belum selesai</span></div>
+</section>
+<div class="tabs">
+<button class="tab active" id="formTab">+ Input Perbaikan</button>
+<button class="tab" id="historyTab">Riwayat Perbaikan</button>
+</div>
+<section class="panel" id="formPanel">
+<h2 id="formTitle">Form Laporan Kerusakan Ultrasonic</h2>
+<form id="repairForm">
+<input type="hidden" id="editId">
+<div class="grid">
+<div class="field"><label>Tanggal</label><input type="date" id="tanggal" required></div>
+<div class="field"><label>Jam</label><input type="time" id="jam"></div>
+<div class="field"><label>Nama / Nomor Mesin</label><input id="mesin" placeholder="Contoh: Ultrasonic 15" required></div>
+<div class="field"><label>Nomor Unit Ultrasonic</label><input id="nomor" placeholder="Contoh: US-15"></div>
+<div class="field"><label>Jenis Kerusakan</label><select id="jenis"><option value="">Pilih jenis kerusakan</option><option>Getaran lemah</option><option>Tidak bergetar</option><option>Frekuensi tidak normal</option><option>Alarm / error</option><option>Transistor bermasalah</option><option>Resistor bermasalah</option><option>Trafo / ferrite bermasalah</option><option>Kabel / konektor</option><option>Lainnya</option></select></div>
+<div class="field"><label>Status Perbaikan</label><select id="status"><option>Belum diperbaiki</option><option>Dalam proses</option><option>Sudah diperbaiki</option><option>Menunggu sparepart</option></select></div>
+<div class="field full"><label>Gejala / Masalah</label><textarea id="masalah" placeholder="Jelaskan gejala yang ditemukan..." required></textarea></div>
+<div class="field full"><label>Hasil Pemeriksaan / Penyebab</label><textarea id="penyebab" placeholder="Contoh: getaran kecil, hasil pengecekan transistor normal..."></textarea></div>
+<div class="field full"><label>Tindakan Perbaikan</label><textarea id="tindakan" placeholder="Jelaskan tindakan yang dilakukan dan komponen yang diganti..."></textarea></div>
+<div class="field"><label>Nama Teknisi</label><input id="teknisi" placeholder="Nama teknisi"></div>
+<div class="field"><label>Hasil Setelah Perbaikan</label><input id="hasil" placeholder="Contoh: getaran kembali normal"></div>
+<div class="field full"><label>Foto Sebelum Perbaikan</label><input type="file" id="fotoSebelum" accept="image/*" multiple></div>
+<div class="field full"><label>Foto Sesudah Perbaikan</label><input type="file" id="fotoSesudah" accept="image/*" multiple></div>
+</div>
+<div class="note">Foto akan diunggah ke Supabase Storage. Gunakan foto seperlunya agar kapasitas penyimpanan tetap terjaga.</div>
+<div class="actions"><button class="primary" type="submit" id="saveBtn">Simpan Laporan</button><button class="secondary" type="button" id="resetBtn">Kosongkan Form</button></div>
+</form>
+</section>
+<section class="panel hidden" id="historyPanel">
+<div class="listhead"><h2 style="margin:0">Riwayat Perbaikan</h2><input id="searchBox" style="max-width:280px" placeholder="Cari mesin / masalah / teknisi..."></div>
+<div class="records" id="records"><div class="empty">Hubungkan Supabase untuk melihat riwayat.</div></div>
+</section>
+</main>
+<div class="modal hidden" id="photoModal"><img id="modalImg" alt="Foto dokumentasi"></div>
+<script>
+const TABLE='ultrasonic_repairs', BUCKET='ultrasonic-photos';
+let sb=null, rows=[];
+const $=id=>document.getElementById(id);
+function msg(t,err=false){$('message').textContent=t;$('message').className=err?'err':'ok';$('message').style.display='block';}
+function clearMsg(){$('message').style.display='none';}
+function localNow(){const d=new Date();$('tanggal').value=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');$('jam').value=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');}
+function connect(){
+ const url=$('sbUrl').value.trim(),key=$('sbKey').value.trim();
+ if(!url||!key){msg('URL dan anon/public key Supabase harus diisi.',true);return;}
+ localStorage.setItem('ultra_sb_url',url);localStorage.setItem('ultra_sb_key',key);
+ sb=window.supabase.createClient(url,key);
+ msg('Koneksi dibuat. Memeriksa tabel dan bucket...');
+ loadRows();
+}
+async function loadRows(){
+ if(!sb)return;
+ const {data,error}=await sb.from(TABLE).select('*').order('tanggal',{ascending:false}).order('jam',{ascending:false});
+ if(error){msg('Gagal membaca data: '+error.message+'\nPastikan tabel ultrasonic_repairs sudah dibuat dan policy RLS sudah diatur.',true);return;}
+ rows=data||[];renderRows();updateStats();msg('Terhubung. Riwayat berhasil dimuat.');
+}
+async function uploadFiles(files,recordId,kind){
+ const urls=[];
+ for(const file of Array.from(files||[])){
+   if(!file.type.startsWith('image/'))continue;
+   const ext=(file.name.split('.').pop()||'jpg').replace(/[^a-zA-Z0-9]/g,'');
+   const path=recordId+'/'+kind+'_'+Date.now()+'_'+Math.random().toString(36).slice(2,8)+'.'+ext;
+   const {error}=await sb.storage.from(BUCKET).upload(path,file,{upsert:false,contentType:file.type});
+   if(error)throw new Error('Upload foto gagal: '+error.message);
+   const {data}=sb.storage.from(BUCKET).getPublicUrl(path);
+   urls.push(data.publicUrl);
+ }
+ return urls;
+}
+function getVal(id){return $(id).value.trim();}
+$('formTab').onclick=()=>showTab('form');
+$('historyTab').onclick=()=>showTab('history');
+function showTab(which){
+ $('formPanel').classList.toggle('hidden',which!=='form');$('historyPanel').classList.toggle('hidden',which!=='history');
+ $('formTab').classList.toggle('active',which==='form');$('historyTab').classList.toggle('active',which==='history');
+}
+$('repairForm').addEventListener('submit',async e=>{
+ e.preventDefault();clearMsg();
+ if(!sb){msg('Hubungkan Supabase terlebih dahulu.',true);return;}
+ const id=getVal('editId')||crypto.randomUUID();
+ const old=rows.find(x=>x.id===id);
+ const payload={id,tanggal:getVal('tanggal'),jam:getVal('jam'),mesin:getVal('mesin'),nomor:getVal('nomor'),jenis:getVal('jenis'),status:getVal('status'),masalah:getVal('masalah'),penyebab:getVal('penyebab'),tindakan:getVal('tindakan'),teknisi:getVal('teknisi'),hasil:getVal('hasil'),foto_sebelum:old?.foto_sebelum||[],foto_sesudah:old?.foto_sesudah||[],updated_at:new Date().toISOString()};
+ $('saveBtn').disabled=true;$('saveBtn').textContent='Menyimpan...';
+ try{
+   const before=await uploadFiles($('fotoSebelum').files,id,'sebelum');
+   const after=await uploadFiles($('fotoSesudah').files,id,'sesudah');
+   payload.foto_sebelum=[...payload.foto_sebelum,...before];payload.foto_sesudah=[...payload.foto_sesudah,...after];
+   const {error}=await sb.from(TABLE).upsert(payload);
+   if(error)throw error;
+   msg('Laporan berhasil disimpan ke Supabase.');
+   resetForm();await loadRows();showTab('history');
+ }catch(err){msg('Gagal menyimpan: '+(err.message||String(err)),true);}
+ finally{$('saveBtn').disabled=false;$('saveBtn').textContent='Simpan Laporan';}
+});
+function resetForm(){$('repairForm').reset();$('editId').value='';$('formTitle').textContent='Form Laporan Kerusakan Ultrasonic';$('saveBtn').textContent='Simpan Laporan';localNow();}
+$('resetBtn').onclick=resetForm;
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function renderRows(){
+ const q=$('searchBox').value.toLowerCase();
+ const list=rows.filter(r=>[r.mesin,r.nomor,r.jenis,r.masalah,r.teknisi,r.tindakan].join(' ').toLowerCase().includes(q));
+ if(!list.length){$('records').innerHTML='<div class="empty">Belum ada laporan yang cocok.</div>';return;}
+ $('records').innerHTML=list.map(r=>{
+ const done=r.status==='Sudah diperbaiki';
+ const photos=[...(r.foto_sebelum||[]).map(u=>({u,label:'Sebelum'})),...(r.foto_sesudah||[]).map(u=>({u,label:'Sesudah'}))];
+ return `<article class="record"><div class="recordtop"><div><h3>${esc(r.mesin)} ${r.nomor?'• '+esc(r.nomor):''}</h3><div class="meta">${esc(r.tanggal||'')} ${esc(r.jam||'')} · ${esc(r.teknisi||'Teknisi tidak diisi')}</div></div><span class="status ${done?'done':(r.status==='Belum diperbaiki'?'pending':'')}">${esc(r.status||'')}</span></div>
+ <div class="desc"><b>Jenis:</b> ${esc(r.jenis||'-')}<br><b>Masalah:</b> ${esc(r.masalah||'-')}<br><b>Penyebab:</b> ${esc(r.penyebab||'-')}<br><b>Tindakan:</b> ${esc(r.tindakan||'-')}<br><b>Hasil:</b> ${esc(r.hasil||'-')}</div>
+ ${photos.length?'<div class="photos">'+photos.map(p=>`<img src="${esc(p.u)}" alt="Foto ${p.label}" data-photo="${esc(p.u)}" title="${p.label}">`).join('')+'</div>':''}
+ <div class="actions"><button class="secondary" data-edit="${esc(r.id)}">Edit</button><button class="danger" data-delete="${esc(r.id)}">Hapus</button></div></article>`;
+ }).join('');
+ $('records').querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>editRow(b.dataset.edit));
+ $('records').querySelectorAll('[data-delete]').forEach(b=>b.onclick=()=>deleteRow(b.dataset.delete));
+ $('records').querySelectorAll('[data-photo]').forEach(img=>img.onclick=()=>{$('modalImg').src=img.dataset.photo;$('photoModal').classList.remove('hidden');});
+}
+function updateStats(){$('totalCount').textContent=rows.length;$('doneCount').textContent=rows.filter(r=>r.status==='Sudah diperbaiki').length;$('pendingCount').textContent=rows.filter(r=>r.status!=='Sudah diperbaiki').length;}
+function editRow(id){
+ const r=rows.find(x=>x.id===id);if(!r)return;
+ ['tanggal','jam','mesin','nomor','jenis','status','masalah','penyebab','tindakan','teknisi','hasil'].forEach(k=>$(k).value=r[k]||'');
+ $('editId').value=r.id;$('formTitle').textContent='Edit Laporan Perbaikan';$('saveBtn').textContent='Simpan Perubahan';showTab('form');window.scrollTo({top:0,behavior:'smooth'});
+}
+async function deleteRow(id){
+ if(!confirm('Hapus laporan ini? Foto di Storage tidak otomatis dihapus.'))return;
+ const {error}=await sb.from(TABLE).delete().eq('id',id);
+ if(error){msg('Gagal menghapus: '+error.message,true);return;}
+ msg('Laporan dihapus.');await loadRows();
+}
+$('searchBox').oninput=renderRows;
+$('photoModal').onclick=()=>$('photoModal').classList.add('hidden');
+(function init(){localNow();const projectUrl='https://iphiolhqpaxhiwwigxyl.supabase.co';const publishableKey='sb_publishable_bNjEu-tOspwFelkM2CFo7A_Ds9349Kg';sb=window.supabase.createClient(projectUrl,publishableKey);loadRows();})();
+</script>
+</body>
+</html>
